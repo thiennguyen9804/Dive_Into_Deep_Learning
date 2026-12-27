@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Softmax Regression</title>
+  <!-- MathJax 3 for crisp LaTeX rendering -->
+  <script>
+    window.MathJax = {
+      tex: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],
+        tags: 'none'
+      },
+      svg: {
+        fontCache: 'global'
+      }
+    };
+  </script>
+  <script id="MathJax-script" async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --accent-soft: #eff6ff;
+      --info-bg: #f0fdf4;
+      --info-border: #16a34a;
+      --info-title: #166534;
+      --deriv-bg: #fffbeb;
+      --deriv-border: #d97706;
+      --deriv-title: #92400e;
+      --code-bg: #f1f5f9;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 2.5rem 1.25rem;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+
+    .container {
+      max-width: 860px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: var(--shadow);
+      padding: 2.75rem 3rem;
+    }
+
+    @media (max-width: 640px) {
+      .container {
+        padding: 1.5rem 1.25rem;
+      }
+    }
+
+    header {
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .eyebrow {
+      display: inline-block;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 0.25rem 0.65rem;
+      border-radius: 999px;
+      margin-bottom: 0.75rem;
+    }
+
+    h1 {
+      margin: 0 0 0.5rem 0;
+      font-size: 2rem;
+      line-height: 1.25;
+      color: #0f172a;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1.02rem;
+    }
+
+    h2 {
+      margin-top: 2.25rem;
+      margin-bottom: 0.75rem;
+      font-size: 1.32rem;
+      color: #0f172a;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .step-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 1.75rem;
+      height: 1.75rem;
+      border-radius: 50%;
+      background: var(--accent);
+      color: #ffffff;
+      font-size: 0.88rem;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    p {
+      margin: 0.65rem 0;
+    }
+
+    ul, ol {
+      margin: 0.6rem 0 0.8rem 1.25rem;
+      padding: 0;
+    }
+
+    li {
+      margin: 0.35rem 0;
+    }
+
+    .eq-block {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem 1.2rem;
+      margin: 1rem 0;
+      overflow-x: auto;
+    }
+
+    .diagram-box {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 1rem;
+      background: #f8fafc;
+      border: 1px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 1.25rem 1.25rem;
+      margin: 1rem 0;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .diagram-summary {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 1.25rem;
+      flex-wrap: wrap;
+      text-align: center;
+    }
+
+    .diagram-caption {
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .callout {
+      border-left: 4px solid;
+      border-radius: 0 10px 10px 0;
+      padding: 1.15rem 1.4rem;
+      margin: 1.5rem 0;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      font-size: 1rem;
+      margin: 0 0 0.45rem 0;
+    }
+
+    .callout.info-theory {
+      background: var(--info-bg);
+      border-color: var(--info-border);
+    }
+
+    .callout.info-theory .callout-title {
+      color: var(--info-title);
+    }
+
+    .callout.derivatives {
+      background: var(--deriv-bg);
+      border-color: var(--deriv-border);
+    }
+
+    .callout.derivatives .callout-title {
+      color: var(--deriv-title);
+    }
+
+    .callout.note-blue {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+    }
+
+    .callout.note-blue .callout-title {
+      color: #1e40af;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 1rem;
+      font-size: 0.95rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 0.7rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    th {
+      background: #f1f5f9;
+      color: #0f172a;
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1.25rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <span class="eyebrow">Study Note &bull; Deep Learning Foundations</span>
+      <h1>D2L - Chapter 03 Softmax Regression - Part 01 Softmax Regression</h1>
+      <p class="subtitle">
+        From a $2 \times 2$ image classification network to vectorized minibatches, Maximum Likelihood (MLE), Cross-Entropy, and the gradient with respect to logits.
+      </p>
+    </header>
+
+    <!-- Step 1 -->
+    <section>
+      <h2><span class="step-badge">1</span> Problem Setup</h2>
+      <p>
+        Consider a simple <strong>$2 \times 2$ grayscale image classification</strong> task. Flattening the $2 \times 2$ pixel grid yields $d = 4$ input features:
+        $x_1, x_2, x_3, x_4$. Suppose each image belongs to one of $3$ mutually exclusive classes (which we generalize to <strong>$q$ classes</strong>).
+      </p>
+      <p>
+        We model this as a <strong>single-layer neural network</strong> with:
+      </p>
+      <ul>
+        <li><strong>4 inputs</strong> ($x_1, x_2, x_3, x_4$, or $\mathbf{x} \in \mathbb{R}^{d}$ in general).</li>
+        <li><strong>3 outputs</strong> ($o_1, o_2, o_3$, or $\mathbf{o} \in \mathbb{R}^{q}$ in general) — one raw score (logit) per class.</li>
+        <li><strong>0 hidden layers</strong> — every input connects directly to every output via a fully connected linear layer.</li>
+      </ul>
+      <div class="diagram-box">
+        
+    <svg viewBox="0 0 640 240" style="max-width: 100%; height: auto; display: block; margin: 0 auto;" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Softmax Regression Neural Network Diagram">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+        </marker>
+      </defs>
+      <text x="16" y="56" font-size="12" font-weight="600" fill="#475569" letter-spacing="0.08em">OUTPUT LAYER</text>
+      <text x="16" y="204" font-size="12" font-weight="600" fill="#475569" letter-spacing="0.08em">INPUT LAYER</text>
+      <g stroke="#64748b" stroke-width="1.6" marker-end="url(#arrow)">
+        <line x1="218" y1="176" x2="226" y2="78"/>
+        <line x1="226" y1="178" x2="368" y2="78"/>
+        <line x1="234" y1="181" x2="516" y2="77"/>
+        <line x1="338" y1="178" x2="236" y2="78"/>
+        <line x1="348" y1="176" x2="380" y2="78"/>
+        <line x1="358" y1="179" x2="522" y2="78"/>
+        <line x1="462" y1="179" x2="244" y2="78"/>
+        <line x1="472" y1="178" x2="390" y2="78"/>
+        <line x1="482" y1="176" x2="530" y2="78"/>
+        <line x1="584" y1="181" x2="252" y2="77"/>
+        <line x1="592" y1="178" x2="400" y2="78"/>
+        <line x1="600" y1="176" x2="540" y2="78"/>
+      </g>
+      <circle cx="234" cy="52" r="26" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+      <text x="234" y="58" text-anchor="middle" font-size="18" font-style="italic" fill="#0f172a">o<tspan dy="4" font-size="12" font-style="normal">1</tspan></text>
+      <circle cx="386" cy="52" r="26" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+      <text x="386" y="58" text-anchor="middle" font-size="18" font-style="italic" fill="#0f172a">o<tspan dy="4" font-size="12" font-style="normal">2</tspan></text>
+      <circle cx="538" cy="52" r="26" fill="#dcfce7" stroke="#16a34a" stroke-width="2"/>
+      <text x="538" y="58" text-anchor="middle" font-size="18" font-style="italic" fill="#0f172a">o<tspan dy="4" font-size="12" font-style="normal">3</tspan></text>
+      <circle cx="216" cy="200" r="26" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+      <text x="216" y="206" text-anchor="middle" font-size="18" font-style="italic" fill="#0f172a">x<tspan dy="4" font-size="12" font-style="normal">1</tspan></text>
+      <circle cx="348" cy="200" r="26" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+      <text x="348" y="206" text-anchor="middle" font-size="18" font-style="italic" fill="#0f172a">x<tspan dy="4" font-size="12" font-style="normal">2</tspan></text>
+      <circle cx="480" cy="200" r="26" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+      <text x="480" y="206" text-anchor="middle" font-size="18" font-style="italic" fill="#0f172a">x<tspan dy="4" font-size="12" font-style="normal">3</tspan></text>
+      <circle cx="604" cy="200" r="26" fill="#ffffff" stroke="#0f172a" stroke-width="2"/>
+      <text x="604" y="206" text-anchor="middle" font-size="18" font-style="italic" fill="#0f172a">x<tspan dy="4" font-size="12" font-style="normal">4</tspan></text>
+    </svg>
+    
+        <div class="diagram-summary">
+          <div><strong>Input Layer</strong><br />$x_1, x_2, x_3, x_4$ ($d = 4$)</div>
+          <div>&rarr; <em>Weights $\mathbf{W} \in \mathbb{R}^{d \times q}$, Bias $\mathbf{b} \in \mathbb{R}^{q}$</em> &rarr;</div>
+          <div><strong>Output Layer (Logits)</strong><br />$o_1, o_2, o_3$ ($q = 3 \to q$)</div>
+        </div>
+        <div class="diagram-caption">Single-layer fully connected neural network mapping $4$ flattened pixel inputs to $3$ output logits.</div>
+      </div>
+      <p>
+        In scalar form, each output logit is computed as a weighted sum of all inputs plus a class-specific bias:
+      </p>
+      <div class="eq-block">
+        <math xmlns="http://www.w3.org/1998/Math/MathML" display="block">
+          <mtable displaystyle="true" columnalign="right left" columnspacing="0em" rowspacing="3pt">
+            <mtr>
+              <mtd>
+                <msub>
+                  <mi>o</mi>
+                  <mn>1</mn>
+                </msub>
+              </mtd>
+              <mtd>
+                <mi></mi>
+                <mo>=</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>1</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>11</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>2</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>21</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>3</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>31</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>4</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>41</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>b</mi>
+                  <mn>1</mn>
+                </msub>
+                <mo>,</mo>
+              </mtd>
+            </mtr>
+            <mtr>
+              <mtd>
+                <msub>
+                  <mi>o</mi>
+                  <mn>2</mn>
+                </msub>
+              </mtd>
+              <mtd>
+                <mi></mi>
+                <mo>=</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>1</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>12</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>2</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>22</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>3</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>32</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>4</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>42</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>b</mi>
+                  <mn>2</mn>
+                </msub>
+                <mo>,</mo>
+              </mtd>
+            </mtr>
+            <mtr>
+              <mtd>
+                <msub>
+                  <mi>o</mi>
+                  <mn>3</mn>
+                </msub>
+              </mtd>
+              <mtd>
+                <mi></mi>
+                <mo>=</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>1</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>13</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>2</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>23</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>3</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>33</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>x</mi>
+                  <mn>4</mn>
+                </msub>
+                <msub>
+                  <mi>w</mi>
+                  <mrow data-mjx-texclass="ORD">
+                    <mn>43</mn>
+                  </mrow>
+                </msub>
+                <mo>+</mo>
+                <msub>
+                  <mi>b</mi>
+                  <mn>3</mn>
+                </msub>
+                <mo>.</mo>
+              </mtd>
+            </mtr>
+          </mtable>
+        </math>
+      </div>
+    </section>
+
+    <!-- Step 2 -->
+    <section>
+      <h2><span class="step-badge">2</span> Single Data Point &amp; Softmax</h2>
+      <p>
+        For a single data point $\mathbf{x} \in \mathbb{R}^{d}$, the network first computes the raw <strong>logits vector</strong> $\mathbf{o} \in \mathbb{R}^{q}$:
+      </p>
+      <div class="eq-block">
+        $$\mathbf{o} = \mathbf{W}^\top \mathbf{x} + \mathbf{b}$$
+      </div>
+      <p>
+        Because raw logits can be negative and do not sum to $1$, we apply the <strong>softmax function</strong> to transform them into a valid discrete probability distribution:
+      </p>
+      <div class="eq-block">
+        $$\hat{\mathbf{y}} = \operatorname{softmax}(\mathbf{o}), \qquad \text{where } \hat{y}_j = \frac{\exp(o_j)}{\sum_{k=1}^{q} \exp(o_k)} \quad (j = 1, \dots, q)$$
+      </div>
+      <ul>
+        <li><strong>Predicted probabilities ($\hat{\mathbf{y}}$):</strong> Continuous values with $\hat{y}_j > 0$ and $\sum_{j=1}^{q} \hat{y}_j = 1$.</li>
+        <li><strong>True label ($\mathbf{y}$):</strong> Encoded as a <strong>one-hot vector</strong> where $y_y = 1$ for the true class $y$ and $y_j = 0$ for all $j \neq y$ (so $\sum_{j=1}^{q} y_j = 1$).</li>
+      </ul>
+    </section>
+
+    <!-- Step 3 -->
+    <section>
+      <h2><span class="step-badge">3</span> Generalizing to a Minibatch</h2>
+      <p>
+        In practice, we process $n$ data points simultaneously for hardware efficiency (vectorized matrix multiplication) and more stable gradient estimates. Below is the step-by-step derivation from a single sample to a full minibatch:
+      </p>
+      <ol>
+        <li>
+          <strong>Start from one column-vector sample:</strong> For the $i$-th sample $\mathbf{x}^{(i)} \in \mathbb{R}^{d \times 1}$, with $\mathbf{W} \in \mathbb{R}^{d \times q}$ and $\mathbf{b} \in \mathbb{R}^{q \times 1}$:
+          $$\mathbf{o}^{(i)} = \mathbf{W}^\top \mathbf{x}^{(i)} + \mathbf{b} \quad \in \mathbb{R}^{q \times 1}$$
+        </li>
+        <li>
+          <strong>Transpose both sides into a row vector:</strong> Using the matrix transpose identity $(\mathbf{A}\mathbf{B})^\top = \mathbf{B}^\top \mathbf{A}^\top$ and $(\mathbf{W}^\top)^\top = \mathbf{W}$:
+          $$\mathbf{o}^{(i)\top} = \big(\mathbf{W}^\top \mathbf{x}^{(i)} + \mathbf{b}\big)^\top = \mathbf{x}^{(i)\top} \mathbf{W} + \mathbf{b}^\top \quad \in \mathbb{R}^{1 \times q}$$
+        </li>
+        <li>
+          <strong>Stack all $n$ samples row by row:</strong> Define $\mathbf{X} \in \mathbb{R}^{n \times d}$ where each row is $\mathbf{x}^{(i)\top}$, and $\mathbf{O} \in \mathbb{R}^{n \times q}$ where each row is $\mathbf{o}^{(i)\top}$:
+          $$\mathbf{O} = \begin{bmatrix} \mathbf{o}^{(1)\top} \\ \mathbf{o}^{(2)\top} \\ \vdots \\ \mathbf{o}^{(n)\top} \end{bmatrix} = \begin{bmatrix} \mathbf{x}^{(1)\top}\mathbf{W} + \mathbf{b}^\top \\ \mathbf{x}^{(2)\top}\mathbf{W} + \mathbf{b}^\top \\ \vdots \\ \mathbf{x}^{(n)\top}\mathbf{W} + \mathbf{b}^\top \end{bmatrix} = \begin{bmatrix} \mathbf{x}^{(1)\top} \\ \mathbf{x}^{(2)\top} \\ \vdots \\ \mathbf{x}^{(n)\top} \end{bmatrix}\mathbf{W} + \begin{bmatrix} \mathbf{b}^\top \\ \mathbf{b}^\top \\ \vdots \\ \mathbf{b}^\top \end{bmatrix}$$
+        </li>
+        <li>
+          <strong>Compact vectorized form:</strong> Factoring out $\mathbf{W}$ and writing the repeated bias rows via <strong>broadcasting</strong> gives:
+          $$\mathbf{O} = \mathbf{X}\mathbf{W} + \mathbf{b}, \qquad \mathbf{O} \in \mathbb{R}^{n \times q}$$
+        </li>
+      </ol>
+      <div class="callout note-blue">
+        <p class="callout-title">Shape &amp; Transpose Check</p>
+        <p>
+          Why does $\mathbf{W}^\top$ become $\mathbf{W}$? Because multiplying a <em>row</em> vector $\mathbf{x}^{(i)\top} \in \mathbb{R}^{1 \times d}$ on the left of $\mathbf{W} \in \mathbb{R}^{d \times q}$ already aligns the inner dimension $d$, giving a $1 \times q$ output row. For the full minibatch:
+          $$(\underbrace{n \times d}_{\mathbf{X}}) \cdot (\underbrace{d \times q}_{\mathbf{W}}) + (\underbrace{1 \times q}_{\mathbf{b},\text{ broadcast}}) = (\underbrace{n \times q}_{\mathbf{O}})$$
+          Applying $\operatorname{softmax}$ row-wise to $\mathbf{O}$ gives the predicted probability matrix $\hat{\mathbf{Y}} \in \mathbb{R}^{n \times q}$.
+        </p>
+      </div>
+    </section>
+
+    <!-- Step 4 -->
+    <section>
+      <h2><span class="step-badge">4</span> Probabilistic View (MLE + Categorical Distribution)</h2>
+      <p>
+        How do we choose $\mathbf{W}$ and $\mathbf{b}$ so that $\hat{\mathbf{y}}$ matches the true label $\mathbf{y}$? We use a probabilistic formulation:
+      </p>
+      <ul>
+        <li>
+          <strong>Maximum-Likelihood Principle (MLE):</strong> Assuming the $n$ training samples $\{(\mathbf{x}^{(i)}, y^{(i)})\}_{i=1}^{n}$ are independent and identically distributed (i.i.d.), choose the parameters that maximize the probability of observing the entire dataset:
+          $$\max_{\mathbf{W}, \mathbf{b}} \; \prod_{i=1}^{n} P\!\left(y^{(i)} \mid \mathbf{x}^{(i)}\right)$$
+        </li>
+        <li>
+          <strong>Categorical (Multinoulli) Distribution:</strong> Since the label belongs to 1 of $q$ mutually exclusive classes, its conditional Probability Mass Function (PMF) written in one-hot form is:
+          $$P(y \mid \mathbf{x}) = \hat{y}_y = \prod_{j=1}^{q} \hat{y}_j^{y_j}$$
+          (Every factor with $y_j = 0$ evaluates to $\hat{y}_j^0 = 1$, leaving only the predicted probability $\hat{y}_y$ of the true class.)
+        </li>
+      </ul>
+      <p>
+        Multiplying many probabilities smaller than $1$ risks numerical underflow, so we take the <strong>negative logarithm</strong>. Maximizing the product of probabilities is mathematically equivalent to minimizing the <strong>Negative Log-Likelihood (NLL)</strong>:
+      </p>
+      <div class="eq-block">
+        $$\begin{aligned}
+        -\log \prod_{i=1}^{n} P\!\left(y^{(i)} \mid \mathbf{x}^{(i)}\right)
+        &= \sum_{i=1}^{n} \Big(-\log P\!\left(y^{(i)} \mid \mathbf{x}^{(i)}\right)\Big) \\
+        &= \sum_{i=1}^{n} l\!\left(\mathbf{y}^{(i)}, \hat{\mathbf{y}}^{(i)}\right)
+        \end{aligned}$$
+      </div>
+      <p>
+        Substituting the Categorical PMF into a single sample gives the <strong>cross-entropy loss</strong>:
+      </p>
+      <div class="eq-block">
+        $$l(\mathbf{y}, \hat{\mathbf{y}}) = -\log \prod_{j=1}^{q} \hat{y}_j^{y_j} = -\sum_{j=1}^{q} y_j \log \hat{y}_j = -\log \hat{y}_y$$
+      </div>
+    </section>
+
+    <!-- Step 5: Information Theory Callout -->
+    <section>
+      <div class="callout info-theory">
+        <p class="callout-title">Information Theory Note: Why Is It Called &ldquo;Cross-Entropy&rdquo;?</p>
+        <p>
+          In information theory, the loss name comes from measuring the average coding length (in bits or nats) when you compress data coming from a true distribution $\mathbf{y}$ using a code built for a predicted distribution $\hat{\mathbf{y}}$:
+        </p>
+        <ul>
+          <li>
+            <strong>Entropy $H(\mathbf{y})$:</strong> The minimum average information (uncertainty) inherent in the true distribution:
+            $$H(\mathbf{y}) = -\sum_{j=1}^{q} y_j \log y_j$$
+          </li>
+          <li>
+            <strong>Cross-Entropy $H(\mathbf{y}, \hat{\mathbf{y}})$:</strong> The average code length when using the model's distribution $\hat{\mathbf{y}}$ to encode samples drawn from $\mathbf{y}$ (the &ldquo;cross&rdquo; pairs expectation under $\mathbf{y}$ with log-probabilities under $\hat{\mathbf{y}}$):
+            $$H(\mathbf{y}, \hat{\mathbf{y}}) = -\sum_{j=1}^{q} y_j \log \hat{y}_j$$
+          </li>
+          <li>
+            <strong>Kullback&ndash;Leibler (KL) Divergence $D_{\text{KL}}(\mathbf{y} \,\Vert{}\, \hat{\mathbf{y}})$:</strong> The extra (wasted) bits incurred by using $\hat{\mathbf{y}}$ instead of $\mathbf{y}$:
+            $$D_{\text{KL}}(\mathbf{y} \,\Vert{}\, \hat{\mathbf{y}}) = H(\mathbf{y}, \hat{\mathbf{y}}) - H(\mathbf{y}) = \sum_{j=1}^{q} y_j \log \frac{y_j}{\hat{y}_j} \ge 0$$
+          </li>
+        </ul>
+        <p>
+          Since $H(\mathbf{y})$ does not depend on the model parameters (and is $0$ for one-hot labels), <strong>minimizing cross-entropy is identical to minimizing KL divergence</strong> — forcing the predicted distribution $\hat{\mathbf{y}}$ to match the true label distribution $\mathbf{y}$.
+        </p>
+      </div>
+    </section>
+
+    <!-- Step 6 -->
+    <section>
+      <h2><span class="step-badge">5</span> Rewriting Loss in Terms of Logits ($\mathbf{o}$)</h2>
+      <p>
+        To compute the gradient with respect to the raw logits $\mathbf{o}$, substitute $\hat{y}_j = \frac{\exp(o_j)}{\sum_{k=1}^{q} \exp(o_k)}$ directly into the cross-entropy loss and simplify using $\sum_{j=1}^{q} y_j = 1$ and the one-hot property of $\mathbf{y}$:
+      </p>
+      <div class="eq-block">
+        $$\begin{aligned}
+        l(\mathbf{y}, \hat{\mathbf{y}})
+        &= -\sum_{j=1}^{q} y_j \log \frac{\exp(o_j)}{\sum_{k=1}^{q} \exp(o_k)} \\[6pt]
+        &= \sum_{j=1}^{q} y_j \log \sum_{k=1}^{q} \exp(o_k) - \sum_{j=1}^{q} y_j o_j \\[6pt]
+        &= \left(\sum_{j=1}^{q} y_j\right) \log \sum_{k=1}^{q} \exp(o_k) - o_y \\[6pt]
+        &= \log \sum_{k=1}^{q} \exp(o_k) - o_y
+        \end{aligned}$$
+      </div>
+      <p>
+        The first term, $\log \sum_{k=1}^{q} \exp(o_k)$, is the <strong>Log-Sum-Exp</strong> function (a smooth approximation to $\max_k o_k$). Notice that keeping loss in this form also avoids numerical overflow when implemented using the log-sum-exp trick.
+      </p>
+    </section>
+
+    <!-- Step 7: Derivative Reference Box -->
+    <section>
+      <div class="callout derivatives">
+        <p class="callout-title">Note the Derivatives Before Applying</p>
+        <p>Before differentiating the loss with respect to each logit $o_j$, recall these three prerequisite calculus rules:</p>
+        <ul>
+          <li><strong>Natural logarithm:</strong> $\displaystyle \frac{d}{dx} \ln(x) = \frac{1}{x}$</li>
+          <li><strong>General exponential:</strong> $\displaystyle \frac{d}{dx} a^x = a^x \ln(a)$ &nbsp;&mdash;&nbsp; and the special case ($a = e$): $\displaystyle \frac{d}{dx} e^x = e^x$</li>
+          <li><strong>Chain rule for $\ln(f(x))$:</strong> $\displaystyle \frac{d}{dx} \ln(f(x)) = \frac{f'(x)}{f(x)}$</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Step 8 -->
+    <section>
+      <h2><span class="step-badge">6</span> Differentiating the Loss w.r.t. Logits ($\frac{\partial l}{\partial o_j}$)</h2>
+      <p>
+        To make the application of the multivariable chain rule completely transparent, we introduce two intermediate variables $u$ and $v$:
+      </p>
+      <div class="eq-block">
+        $$\begin{aligned}
+        u &= g_1(\mathbf{o}) = \sum_{k=1}^{q} \exp(o_k) \\[6pt]
+        v &= g_2(\mathbf{o}) = o_y = \sum_{k=1}^{q} y_k o_k \\[6pt]
+        l &= f(u, v) = \ln(u) - v
+        \end{aligned}$$
+      </div>
+      <p>
+        By the <strong>multivariable chain rule</strong>, the partial derivative of $l = f(u, v)$ with respect to a specific logit $o_j$ is:
+      </p>
+      <div class="eq-block">
+        $$\frac{\partial l}{\partial o_j} = \frac{\partial f}{\partial u} \cdot \frac{\partial u}{\partial o_j} + \frac{\partial f}{\partial v} \cdot \frac{\partial v}{\partial o_j}$$
+      </div>
+      <p>
+        Now compute each of the four partial derivatives individually:
+      </p>
+      <ol>
+        <li>
+          <strong>Derivative of $f(u, v)$ w.r.t. $u$</strong> (holding $v$ constant):
+          $$\frac{\partial f}{\partial u} = \frac{\partial}{\partial u}\big(\ln(u) - v\big) = \frac{1}{u} = \frac{1}{\sum_{k=1}^{q} \exp(o_k)}$$
+        </li>
+        <li>
+          <strong>Derivative of $u = g_1(\mathbf{o})$ w.r.t. $o_j$</strong> (all terms with $k \neq j$ vanish):
+          $$\frac{\partial u}{\partial o_j} = \frac{\partial}{\partial o_j} \sum_{k=1}^{q} \exp(o_k) = \exp(o_j)$$
+        </li>
+        <li>
+          <strong>Derivative of $f(u, v)$ w.r.t. $v$</strong> (holding $u$ constant):
+          $$\frac{\partial f}{\partial v} = \frac{\partial}{\partial v}\big(\ln(u) - v\big) = -1$$
+        </li>
+        <li>
+          <strong>Derivative of $v = g_2(\mathbf{o})$ w.r.t. $o_j$</strong> (equals $1$ when $j = y$, and $0$ otherwise):
+          $$\frac{\partial v}{\partial o_j} = \frac{\partial}{\partial o_j} \sum_{k=1}^{q} y_k o_k = y_j$$
+        </li>
+      </ol>
+      <p>
+        Substituting all four terms back into the chain rule gives the final gradient:
+      </p>
+      <div class="eq-block">
+        $$\begin{aligned}
+        \frac{\partial l}{\partial o_j}
+        &= \left(\frac{1}{u}\right) \cdot \exp(o_j) + (-1) \cdot y_j \\[8pt]
+        &= \frac{\exp(o_j)}{\sum_{k=1}^{q} \exp(o_k)} - y_j \\[8pt]
+        &= \operatorname{softmax}(\mathbf{o})_j - y_j
+        \end{aligned}$$
+      </div>
+
+      <div class="callout note-blue">
+        <p class="callout-title">Why $\operatorname{softmax}(\mathbf{o})_j$ instead of $\operatorname{softmax}(\mathbf{o})$?</p>
+        <p>
+          $\operatorname{softmax}(\mathbf{o})$ returns a <strong>$q$-dimensional vector</strong> of probabilities, whereas $\frac{\partial l}{\partial o_j}$ and $y_j$ are both <strong>scalars</strong> corresponding to class $j$. Writing $\operatorname{softmax}(\mathbf{o})_j$ selects the $j$-th scalar entry ($\hat{y}_j$) so the dimensions match. In full vector form across all classes simultaneously, we write:
+          $$\nabla_{\mathbf{o}} l = \operatorname{softmax}(\mathbf{o}) - \mathbf{y}$$
+        </p>
+      </div>
+    </section>
+
+    <!-- Summary Table -->
+    <section>
+      <h2>Summary of Key Symbols</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Symbol</th>
+            <th>Shape / Type</th>
+            <th>Meaning</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>$\mathbf{x}$</td>
+            <td>$\mathbb{R}^{d}$ (vector)</td>
+            <td>Input feature vector for a single sample ($d = 4$ for a $2 \times 2$ image).</td>
+          </tr>
+          <tr>
+            <td>$\mathbf{W}$</td>
+            <td>$\mathbb{R}^{d \times q}$ (matrix)</td>
+            <td>Learnable weight matrix mapping $d$ inputs to $q$ class logits.</td>
+          </tr>
+          <tr>
+            <td>$\mathbf{b}$</td>
+            <td>$\mathbb{R}^{q}$ (vector)</td>
+            <td>Learnable bias vector (broadcasted across rows in minibatch form).</td>
+          </tr>
+          <tr>
+            <td>$\mathbf{o}$</td>
+            <td>$\mathbb{R}^{q}$ (vector)</td>
+            <td>Raw unnormalized class scores (logits) before applying softmax.</td>
+          </tr>
+          <tr>
+            <td>$\mathbf{y}$</td>
+            <td>$\{0, 1\}^{q}$ (one-hot)</td>
+            <td>True label vector ($y_y = 1$, all other entries $0$, $\sum_j y_j = 1$).</td>
+          </tr>
+          <tr>
+            <td>$\hat{\mathbf{y}}$</td>
+            <td>$\mathbb{R}^{q}$ (probabilities)</td>
+            <td>Predicted probability distribution $\operatorname{softmax}(\mathbf{o})$, $\sum_j \hat{y}_j = 1$.</td>
+          </tr>
+          <tr>
+            <td>$q$</td>
+            <td>Positive integer</td>
+            <td>Total number of mutually exclusive output classes ($q = 3$ in the example).</td>
+          </tr>
+          <tr>
+            <td>$n$</td>
+            <td>Positive integer</td>
+            <td>Number of samples in a minibatch (or dataset).</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <footer>
+      D2L - Chapter 03 Softmax Regression - Part 01 Softmax Regression &bull; Rendered with MathJax 3 &bull; Self-contained HTML
+    </footer>
+  </main>
+</body>
+</html>
