@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Linear Regression Optimization: Step-by-Step Derivation</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- KaTeX CSS & JS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+        onload="renderMathInElement(document.body, {
+            delimiters: [
+                {left: '$$', right: '$$', display: true},
+                {left: '$', right: '$', display: false},
+                {left: '\\(', right: '\\)', display: false},
+                {left: '\\[', right: '\\]', display: true}
+            ],
+            throwOnError: false
+        });"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+            color: #1e293b;
+        }
+        .math-block {
+            overflow-x: auto;
+            padding: 1rem 1.25rem;
+            background-color: #f1f5f9;
+            border-radius: 0.75rem;
+            border: 1px solid #e2e8f0;
+            margin: 1rem 0;
+        }
+        .katex-display {
+            margin: 0.5rem 0 !important;
+        }
+        .section-card {
+            background: #ffffff;
+            border: 1px solid #e2e8f0;
+            border-radius: 1rem;
+            box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.04), 0 1px 2px -1px rgb(0 0 0 / 0.04);
+            transition: box-shadow 0.2s ease;
+        }
+        .section-card:hover {
+            box-shadow: 0 4px 12px -2px rgb(0 0 0 / 0.06);
+        }
+        .shape-badge {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+            font-size: 0.75rem;
+            padding: 0.15rem 0.5rem;
+            border-radius: 0.375rem;
+            background-color: #e0e7ff;
+            color: #3730a3;
+            font-weight: 600;
+        }
+        .layout-tag-num {
+            background-color: #dcfce7;
+            color: #166534;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.2rem 0.6rem;
+            border-radius: 9999px;
+        }
+        .layout-tag-den {
+            background-color: #fef3c7;
+            color: #92400e;
+            font-size: 0.75rem;
+            font-weight: 600;
+            padding: 0.2rem 0.6rem;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="antialiased leading-relaxed">
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div>
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">D2L - Chapter 02 Linear Regression - Part 01 Linear Regression</h1>
+                <p class="text-sm text-slate-500">A step-by-step derivation from scalar prediction to the Normal Equation using numerator-layout (Jacobian) derivatives</p>
+            </div>
+            <span class="inline-flex items-center px-3 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200 w-fit">
+                Numerator Layout (Jacobian)
+            </span>
+        </div>
+    </header>
+
+    <!-- Main Content Layout -->
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8">
+
+        <!-- Table of Contents Sidebar -->
+        <aside class="lg:col-span-3">
+            <nav class="lg:sticky lg:top-24 bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+                <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3">Table of Contents</h2>
+                <ul class="space-y-2 text-sm">
+                    <li><a href="#sec-1" class="block text-slate-600 hover:text-indigo-600 transition">1. Scalar Single-Point Prediction</a></li>
+                    <li><a href="#sec-2" class="block text-slate-600 hover:text-indigo-600 transition">2. Batching into Matrix Form</a></li>
+                    <li><a href="#sec-3" class="block text-slate-600 hover:text-indigo-600 transition">3. Absorbing Bias \(b\) into \(\mathbf{w}\)</a></li>
+                    <li><a href="#sec-4" class="block text-slate-600 hover:text-indigo-600 transition">4. Single-Point &amp; Batch MSE Losses</a></li>
+                    <li><a href="#sec-5" class="block text-slate-600 hover:text-indigo-600 transition">5. Jacobian Derivative Prep</a></li>
+                    <li><a href="#sec-6" class="block text-slate-600 hover:text-indigo-600 transition">6. Expanding the Loss Function</a></li>
+                    <li><a href="#sec-7" class="block text-slate-600 hover:text-indigo-600 transition">7. Solving for Closed-Form \(\mathbf{w}^*\)</a></li>
+                </ul>
+            </nav>
+        </aside>
+
+        <!-- Derivation Sections -->
+        <main class="lg:col-span-9 space-y-8">
+
+            <!-- Section 1 -->
+            <section id="sec-1" class="section-card p-6 sm:p-8 scroll-mt-24">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-sm">1</span>
+                    <h2 class="text-xl font-bold text-slate-900">Scalar Single-Point Prediction</h2>
+                </div>
+                <p class="text-slate-600 mb-4">
+                    Consider a single data point \(\mathbf{x}^{(i)}\) described by \(d\) numerical features \(x_1^{(i)}, x_2^{(i)}, \dots, x_d^{(i)}\). Linear regression models the predicted target \(\hat{y}^{(i)}\) as a weighted sum of these features plus a scalar bias (intercept) term \(b\):
+                </p>
+                <div class="math-block">
+                    $$\hat{y}^{(i)} = w_1 x_1^{(i)} + w_2 x_2^{(i)} + \cdots + w_d x_d^{(i)} + b$$
+                </div>
+                <p class="text-slate-600 mb-4">
+                    Grouping the weights and features into column vectors \(\mathbf{w} = [w_1, \dots, w_d]^\top \in \mathbb{R}^{d \times 1}\) and \(\mathbf{x}^{(i)} = [x_1^{(i)}, \dots, x_d^{(i)}]^\top \in \mathbb{R}^{d \times 1}\), this sum is simply their dot product plus \(b\):
+                </p>
+                <div class="math-block">
+                    $$\hat{y}^{(i)} = \mathbf{w}^\top \mathbf{x}^{(i)} + b$$
+                </div>
+                <div class="flex flex-wrap gap-2 text-xs mt-2">
+                    <span class="shape-badge">w: d × 1</span>
+                    <span class="shape-badge">wᵀ: 1 × d</span>
+                    <span class="shape-badge">x⁽ⁱ⁾: d × 1</span>
+                    <span class="shape-badge">ŷ⁽ⁱ⁾: 1 × 1 (scalar)</span>
+                </div>
+            </section>
+
+            <!-- Section 2 -->
+            <section id="sec-2" class="section-card p-6 sm:p-8 scroll-mt-24">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-sm">2</span>
+                    <h2 class="text-xl font-bold text-slate-900">Batching into Matrix Form</h2>
+                </div>
+                <p class="text-slate-600 mb-4">
+                    Suppose we have \(n\) training examples. Instead of computing \(\hat{y}^{(i)}\) one by one in a loop, we stack all \(n\) feature vectors as rows of a <strong>design matrix</strong> \(\mathbf{X}\):
+                </p>
+                <div class="math-block">
+                    $$\mathbf{X} = \begin{pmatrix} (\mathbf{x}^{(1)})^\top \\ (\mathbf{x}^{(2)})^\top \\ \vdots \\ (\mathbf{x}^{(n)})^\top \end{pmatrix} = \begin{pmatrix} x_1^{(1)} & x_2^{(1)} & \cdots & x_d^{(1)} \\ x_1^{(2)} & x_2^{(2)} & \cdots & x_d^{(2)} \\ \vdots & \vdots & \ddots & \vdots \\ x_1^{(n)} & x_2^{(n)} & \cdots & x_d^{(n)} \end{pmatrix} \in \mathbb{R}^{n \times d}$$
+                </div>
+                <p class="text-slate-600 mb-4">
+                    We similarly stack the target values into \(\mathbf{y} \in \mathbb{R}^{n \times 1}\) and represent the repeated bias with \(\mathbf{1}_n = [1, 1, \dots, 1]^\top \in \mathbb{R}^{n \times 1}\). Computing all \(n\) predictions simultaneously gives:
+                </p>
+                <div class="math-block">
+                    $$\hat{\mathbf{y}} = \mathbf{X}\mathbf{w} + b\mathbf{1}_n = \begin{pmatrix} x_1^{(1)} & \cdots & x_d^{(1)} \\ x_1^{(2)} & \cdots & x_d^{(2)} \\ \vdots & \ddots & \vdots \\ x_1^{(n)} & \cdots & x_d^{(n)} \end{pmatrix} \begin{pmatrix} w_1 \\ \vdots \\ w_d \end{pmatrix} + \begin{pmatrix} b \\ b \\ \vdots \\ b \end{pmatrix} = \begin{pmatrix} \mathbf{w}^\top \mathbf{x}^{(1)} + b \\ \mathbf{w}^\top \mathbf{x}^{(2)} + b \\ \vdots \\ \mathbf{w}^\top \mathbf{x}^{(n)} + b \end{pmatrix}$$
+                </div>
+                <div class="flex flex-wrap gap-2 text-xs mt-2">
+                    <span class="shape-badge">X: n × d</span>
+                    <span class="shape-badge">w: d × 1</span>
+                    <span class="shape-badge">b 1ₙ: n × 1</span>
+                    <span class="shape-badge">ŷ: n × 1</span>
+                </div>
+            </section>
+
+            <!-- Section 3 -->
+            <section id="sec-3" class="section-card p-6 sm:p-8 scroll-mt-24">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-sm">3</span>
+                    <h2 class="text-xl font-bold text-slate-900">Absorbing Bias \(b\) into \(\mathbf{w}\)</h2>
+                </div>
+                <p class="text-slate-600 mb-4">
+                    Keeping \(b\) separate adds clutter to derivatives. We can absorb it directly into \(\mathbf{w}\) by appending a column of ones to \(\mathbf{X}\) and appending \(b\) to \(\mathbf{w}\):
+                </p>
+                <div class="math-block">
+                    $$\tilde{\mathbf{X}} = \begin{pmatrix} \mathbf{X} & \mathbf{1}_n \end{pmatrix} = \begin{pmatrix} x_1^{(1)} & \cdots & x_d^{(1)} & 1 \\ x_1^{(2)} & \cdots & x_d^{(2)} & 1 \\ \vdots & \ddots & \vdots & \vdots \\ x_1^{(n)} & \cdots & x_d^{(n)} & 1 \end{pmatrix} \in \mathbb{R}^{n \times (d+1)}, \qquad \tilde{\mathbf{w}} = \begin{pmatrix} \mathbf{w} \\ b \end{pmatrix} \in \mathbb{R}^{(d+1) \times 1}$$
+                </div>
+                <p class="text-slate-600 mb-4">
+                    Multiplying \(\tilde{\mathbf{X}}\) by \(\tilde{\mathbf{w}}\) recovers the exact same prediction vector:
+                </p>
+                <div class="math-block">
+                    $$\tilde{\mathbf{X}}\tilde{\mathbf{w}} = \begin{pmatrix} \mathbf{X} & \mathbf{1}_n \end{pmatrix} \begin{pmatrix} \mathbf{w} \\ b \end{pmatrix} = \mathbf{X}\mathbf{w} + b\mathbf{1}_n = \hat{\mathbf{y}}$$
+                </div>
+                <div class="bg-indigo-50 border border-indigo-100 rounded-lg p-4 text-sm text-indigo-900">
+                    <strong>Notation Simplification:</strong> From this point forward, we drop the tildes and write \(\mathbf{X}\) and \(\mathbf{w}\) to refer to the augmented matrix and parameter vector. The model is now purely homogeneous: \(\hat{\mathbf{y}} = \mathbf{X}\mathbf{w}\).
+                </div>
+            </section>
+
+            <!-- Section 4 -->
+            <section id="sec-4" class="section-card p-6 sm:p-8 scroll-mt-24">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-sm">4</span>
+                    <h2 class="text-xl font-bold text-slate-900">Single-Point &amp; Batch MSE Losses</h2>
+                </div>
+                <p class="text-slate-600 mb-3">
+                    For a single training example \(i\), we measure the squared error between our prediction \(\mathbf{w}^\top \mathbf{x}^{(i)}\) and the true label \(y^{(i)}\):
+                </p>
+                <div class="math-block">
+                    $$l^{(i)}(\mathbf{w}) = \frac{1}{2}\left(\mathbf{w}^\top \mathbf{x}^{(i)} - y^{(i)}\right)^2$$
+                </div>
+                <p class="text-sm text-slate-500 mb-5">
+                    <em>Why the \(\frac{1}{2}\) factor?</em> Scaling a loss function by a positive constant does not change the optimal \(\mathbf{w}\) that minimizes it, and when we differentiate the square later, the exponent \(2\) cancels the \(\frac{1}{2}\) neatly.
+                </p>
+
+                <p class="text-slate-600 mb-3">
+                    Averaging \(l^{(i)}(\mathbf{w})\) across all \(n\) points gives the <strong>batch Mean Squared Error (MSE)</strong> loss:
+                </p>
+                <div class="math-block">
+                    $$L(\mathbf{w}) = \frac{1}{n} \sum_{i=1}^{n} l^{(i)}(\mathbf{w}) = \frac{1}{2n} \sum_{i=1}^{n} \left(\mathbf{w}^\top \mathbf{x}^{(i)} - y^{(i)}\right)^2$$
+                </div>
+                <p class="text-slate-600 mb-3">
+                    Notice that the residual for sample \(i\) is \(e_i = \mathbf{w}^\top \mathbf{x}^{(i)} - y^{(i)}\), which is the \(i\)-th entry of the residual vector \(\mathbf{e} = \mathbf{X}\mathbf{w} - \mathbf{y} \in \mathbb{R}^{n \times 1}\). Since \(\|\mathbf{e}\|_2^2 = \sum_{i=1}^n e_i^2\), we obtain the compact matrix form:
+                </p>
+                <div class="math-block">
+                    $$L(\mathbf{w}) = \frac{1}{2n} \|\mathbf{X}\mathbf{w} - \mathbf{y}\|_2^2$$
+                </div>
+            </section>
+
+            <!-- Section 5 -->
+            <section id="sec-5" class="section-card p-6 sm:p-8 scroll-mt-24">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-sm">5</span>
+                    <h2 class="text-xl font-bold text-slate-900">Jacobian Derivative Prep (Numerator Layout)</h2>
+                </div>
+                <p class="text-slate-600 mb-4">
+                    Throughout this derivation, we strictly use <strong>Numerator Layout</strong> (the standard Jacobian convention): outputs index the <em>rows</em> and inputs index the <em>columns</em>. For a vector-valued function \(\mathbf{f}: \mathbb{R}^d \to \mathbb{R}^m\) mapping \(\mathbf{x} = [x_1, \dots, x_d]^\top\) to \(\mathbf{f}(\mathbf{x}) = [f_1(\mathbf{x}), \dots, f_m(\mathbf{x})]^\top\), the <strong>Jacobian matrix</strong> \(\mathbf{J}_{\mathbf{f}}(\mathbf{x}) = \frac{\partial \mathbf{f}}{\partial \mathbf{x}} \in \mathbb{R}^{m \times d}\) has entry \((i, j)\) equal to \(\frac{\partial f_i}{\partial x_j}\):
+                </p>
+                <div class="math-block">
+                    $$\mathbf{J}_{\mathbf{f}}(\mathbf{x}) = \frac{\partial \mathbf{f}}{\partial \mathbf{x}} = \begin{pmatrix} \dfrac{\partial f_1}{\partial x_1} & \dfrac{\partial f_1}{\partial x_2} & \cdots & \dfrac{\partial f_1}{\partial x_d} \\[10pt] \dfrac{\partial f_2}{\partial x_1} & \dfrac{\partial f_2}{\partial x_2} & \cdots & \dfrac{\partial f_2}{\partial x_d} \\[6pt] \vdots & \vdots & \ddots & \vdots \\[6pt] \dfrac{\partial f_m}{\partial x_1} & \dfrac{\partial f_m}{\partial x_2} & \cdots & \dfrac{\partial f_m}{\partial x_d} \end{pmatrix} \in \mathbb{R}^{m \times d}$$
+                </div>
+                <p class="text-slate-600 mb-5">
+                    When \(m = 1\) (a scalar-valued function \(f: \mathbb{R}^d \to \mathbb{R}\)), the numerator-layout derivative is a \(1 \times d\) <strong>row vector</strong>:
+                </p>
+                <div class="math-block">
+                    $$\frac{\partial f}{\partial \mathbf{x}} = \begin{pmatrix} \dfrac{\partial f}{\partial x_1} & \dfrac{\partial f}{\partial x_2} & \cdots & \dfrac{\partial f}{\partial x_d} \end{pmatrix} \in \mathbb{R}^{1 \times d}$$
+                </div>
+
+                <!-- Prep A: Ax -->
+                <div class="border border-slate-200 rounded-xl p-5 mb-5 bg-slate-50/50">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 class="font-semibold text-slate-900">A. Derivative of \(\mathbf{A}\mathbf{x}\) with respect to \(\mathbf{x}\)</h3>
+                        <span class="layout-tag-num">Numerator Layout</span>
+                    </div>
+                    <p class="text-sm text-slate-600 mb-3">
+                        Let \(\mathbf{A} \in \mathbb{R}^{n \times d}\) and \(\mathbf{x} \in \mathbb{R}^{d \times 1}\), so \(\mathbf{u} = \mathbf{A}\mathbf{x} \in \mathbb{R}^{n \times 1}\) with \(u_i = \sum_{k=1}^d A_{ik} x_k\). Thus the \((i, j)\) entry of the Jacobian is \(\frac{\partial u_i}{\partial x_j} = A_{ij}\):
+                    </p>
+                    <div class="bg-white border border-slate-200 rounded-lg p-4">
+                        $$\frac{\partial (\mathbf{A}\mathbf{x})}{\partial \mathbf{x}} = \begin{pmatrix} A_{11} & \cdots & A_{1d} \\ \vdots & \ddots & \vdots \\ A_{n1} & \cdots & A_{nd} \end{pmatrix} = \mathbf{A} \in \mathbb{R}^{n \times d}$$
+                    </div>
+                </div>
+
+                <!-- Prep B: ||x||_2^2 -->
+                <div class="border border-slate-200 rounded-xl p-5 mb-5 bg-slate-50/50">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 class="font-semibold text-slate-900">B. Derivative of \(\|\mathbf{x}\|_2^2\) with respect to \(\mathbf{x}\)</h3>
+                        <span class="layout-tag-num">Numerator Layout</span>
+                    </div>
+                    <p class="text-sm text-slate-600 mb-3">
+                        For \(f(\mathbf{x}) = \|\mathbf{x}\|_2^2 = x_1^2 + x_2^2 + \cdots + x_n^2\), each partial derivative is \(\frac{\partial f}{\partial x_i} = 2x_i\). Arranging these as a \(1 \times n\) row vector gives:
+                    </p>
+                    <div class="bg-white border border-slate-200 rounded-lg p-4">
+                        $$\frac{\partial \|\mathbf{x}\|_2^2}{\partial \mathbf{x}} = \begin{pmatrix} 2x_1 & 2x_2 & \cdots & 2x_n \end{pmatrix} = 2\mathbf{x}^\top \in \mathbb{R}^{1 \times n}$$
+                    </div>
+                </div>
+
+                <!-- Prep C: ||Ax||_2^2 -->
+                <div class="border border-slate-200 rounded-xl p-5 mb-5 bg-slate-50/50">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <h3 class="font-semibold text-slate-900">C. Derivative of \(\|\mathbf{A}\mathbf{x}\|_2^2\) via the Chain Rule</h3>
+                        <span class="layout-tag-num">Numerator Layout</span>
+                    </div>
+                    <p class="text-sm text-slate-600 mb-3">
+                        Set \(\mathbf{u} = \mathbf{A}\mathbf{x} \in \mathbb{R}^{n \times 1}\) and \(f(\mathbf{u}) = \|\mathbf{u}\|_2^2\). Applying the numerator-layout chain rule multiplies Jacobians in standard left-to-right order:
+                    </p>
+                    <div class="bg-white border border-slate-200 rounded-lg p-4">
+                        $$\frac{\partial \|\mathbf{A}\mathbf{x}\|_2^2}{\partial \mathbf{x}} = \underbrace{\frac{\partial f}{\partial \mathbf{u}}}_{1 \times n} \cdot \underbrace{\frac{\partial \mathbf{u}}{\partial \mathbf{x}}}_{n \times d} = \underbrace{(2\mathbf{u}^\top)}_{1 \times n} \underbrace{\mathbf{A}}_{n \times d} = 2(\mathbf{A}\mathbf{x})^\top \mathbf{A} = 2\mathbf{x}^\top \mathbf{A}^\top \mathbf{A} \in \mathbb{R}^{1 \times d}$$
+                    </div>
+                </div>
+
+                <!-- Linear & Quadratic Form Note -->
+                <div class="bg-amber-50 border border-amber-200 rounded-lg p-4 text-sm text-amber-900 space-y-2">
+                    <p><strong>Numerator-Layout Linear &amp; Quadratic Form Identities:</strong></p>
+                    <ul class="list-disc list-inside space-y-1">
+                        <li>For any constant vector \(\mathbf{c} \in \mathbb{R}^{d \times 1}\): \(\dfrac{\partial (\mathbf{c}^\top \mathbf{w})}{\partial \mathbf{w}} = \mathbf{c}^\top \in \mathbb{R}^{1 \times d}\).</li>
+                        <li>For any square matrix \(\mathbf{M} \in \mathbb{R}^{d \times d}\): \(\dfrac{\partial (\mathbf{w}^\top \mathbf{M}\mathbf{w})}{\partial \mathbf{w}} = \mathbf{w}^\top(\mathbf{M} + \mathbf{M}^\top) \in \mathbb{R}^{1 \times d}\).</li>
+                        <li>When \(\mathbf{M}\) is <strong>symmetric</strong> (\(\mathbf{M}^\top = \mathbf{M}\))—such as \(\mathbf{M} = \mathbf{X}^\top \mathbf{X}\)—this simplifies to: \(\dfrac{\partial (\mathbf{w}^\top \mathbf{M}\mathbf{w})}{\partial \mathbf{w}} = 2\mathbf{w}^\top \mathbf{M}\).</li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- Section 6 -->
+            <section id="sec-6" class="section-card p-6 sm:p-8 scroll-mt-24">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-sm">6</span>
+                    <h2 class="text-xl font-bold text-slate-900">Expanding the Loss Function</h2>
+                </div>
+                <p class="text-slate-600 mb-3">
+                    Using \(\|\mathbf{e}\|_2^2 = \mathbf{e}^\top \mathbf{e}\) with \(\mathbf{e} = \mathbf{X}\mathbf{w} - \mathbf{y}\):
+                </p>
+                <div class="math-block">
+                    $$L(\mathbf{w}) = \frac{1}{2n} (\mathbf{X}\mathbf{w} - \mathbf{y})^\top (\mathbf{X}\mathbf{w} - \mathbf{y})$$
+                </div>
+                <p class="text-slate-600 mb-3">
+                    Apply the transpose reversal rule \((\mathbf{X}\mathbf{w})^\top = \mathbf{w}^\top \mathbf{X}^\top\) to the first factor:
+                </p>
+                <div class="math-block">
+                    $$L(\mathbf{w}) = \frac{1}{2n} (\mathbf{w}^\top \mathbf{X}^\top - \mathbf{y}^\top) (\mathbf{X}\mathbf{w} - \mathbf{y})$$
+                </div>
+                <p class="text-slate-600 mb-3">
+                    Distribute the product term by term:
+                </p>
+                <div class="math-block">
+                    $$L(\mathbf{w}) = \frac{1}{2n} \left( \mathbf{w}^\top \mathbf{X}^\top \mathbf{X} \mathbf{w} - \mathbf{w}^\top \mathbf{X}^\top \mathbf{y} - \mathbf{y}^\top \mathbf{X} \mathbf{w} + \mathbf{y}^\top \mathbf{y} \right)$$
+                </div>
+                <p class="text-slate-600 mb-3">
+                    Check the shape of \(\mathbf{w}^\top \mathbf{X}^\top \mathbf{y}\): \((1 \times (d+1)) \cdot ((d+1) \times n) \cdot (n \times 1) = 1 \times 1\). It is a <strong>scalar</strong>, and the transpose of a scalar equals itself:
+                </p>
+                <div class="math-block">
+                    $$\mathbf{w}^\top \mathbf{X}^\top \mathbf{y} = (\mathbf{w}^\top \mathbf{X}^\top \mathbf{y})^\top = \mathbf{y}^\top \mathbf{X} \mathbf{w}$$
+                </div>
+                <p class="text-slate-600 mb-3">
+                    Combining the two identical middle terms gives our expanded loss:
+                </p>
+                <div class="math-block">
+                    $$L(\mathbf{w}) = \frac{1}{2n} \left( \mathbf{w}^\top \mathbf{X}^\top \mathbf{X} \mathbf{w} - 2\mathbf{y}^\top \mathbf{X} \mathbf{w} + \mathbf{y}^\top \mathbf{y} \right)$$
+                </div>
+            </section>
+
+            <!-- Section 7 -->
+            <section id="sec-7" class="section-card p-6 sm:p-8 scroll-mt-24">
+                <div class="flex items-center gap-3 mb-4">
+                    <span class="flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-600 text-white font-bold text-sm">7</span>
+                    <h2 class="text-xl font-bold text-slate-900">Setting the Derivative to 0 &amp; Solving for Closed-Form \(\mathbf{w}^*\)</h2>
+                </div>
+                <p class="text-slate-600 mb-3">
+                    Differentiate each term of \(L(\mathbf{w})\) with respect to \(\mathbf{w}\) strictly in <strong>numerator layout</strong> (each term is a \(1 \times (d+1)\) row vector) using our identities from Section 5:
+                </p>
+                <ul class="list-disc list-inside text-slate-600 text-sm space-y-1 mb-4">
+                    <li>\(\dfrac{\partial (\mathbf{w}^\top \mathbf{X}^\top \mathbf{X} \mathbf{w})}{\partial \mathbf{w}} = 2\mathbf{w}^\top \mathbf{X}^\top \mathbf{X}\) (since \(\mathbf{X}^\top \mathbf{X}\) is symmetric)</li>
+                    <li>\(\dfrac{\partial (-2\mathbf{y}^\top \mathbf{X} \mathbf{w})}{\partial \mathbf{w}} = -2\mathbf{y}^\top \mathbf{X}\) (linear form with \(\mathbf{c}^\top = -2\mathbf{y}^\top \mathbf{X}\))</li>
+                    <li>\(\dfrac{\partial (\mathbf{y}^\top \mathbf{y})}{\partial \mathbf{w}} = \mathbf{0}^\top\) (constant with respect to \(\mathbf{w}\))</li>
+                </ul>
+                <p class="text-slate-600 mb-3">
+                    Combining all three terms:
+                </p>
+                <div class="math-block">
+                    $$\frac{\partial L}{\partial \mathbf{w}} = \frac{1}{2n}\left(2\mathbf{w}^\top \mathbf{X}^\top \mathbf{X} - 2\mathbf{y}^\top \mathbf{X}\right) = \frac{1}{n}\left(\mathbf{w}^\top \mathbf{X}^\top \mathbf{X} - \mathbf{y}^\top \mathbf{X}\right) \in \mathbb{R}^{1 \times (d+1)}$$
+                </div>
+                <p class="text-slate-600 mb-3">
+                    Set the row-vector derivative equal to the zero row vector \(\mathbf{0}^\top\) to find the stationary point:
+                </p>
+                <div class="math-block">
+                    $$\frac{1}{n}\left(\mathbf{w}^\top \mathbf{X}^\top \mathbf{X} - \mathbf{y}^\top \mathbf{X}\right) = \mathbf{0}^\top \iff \mathbf{w}^\top \mathbf{X}^\top \mathbf{X} = \mathbf{y}^\top \mathbf{X}$$
+                </div>
+                <p class="text-slate-600 mb-3">
+                    Take the transpose of both sides (using \((\mathbf{A}\mathbf{B})^\top = \mathbf{B}^\top \mathbf{A}^\top\) and \((\mathbf{X}^\top \mathbf{X})^\top = \mathbf{X}^\top \mathbf{X}\)) to recover the standard column-vector Normal Equation:
+                </p>
+                <div class="math-block">
+                    $$\mathbf{X}^\top \mathbf{X}\mathbf{w} = \mathbf{X}^\top \mathbf{y}$$
+                </div>
+                <p class="text-slate-600 mb-3">
+                    Assuming \(\mathbf{X}^\top \mathbf{X}\) is invertible, left-multiply both sides by \((\mathbf{X}^\top \mathbf{X})^{-1}\) to obtain the closed-form solution:
+                </p>
+                <div class="math-block bg-indigo-50 border-indigo-200">
+                    $$\mathbf{w}^* = (\mathbf{X}^\top \mathbf{X})^{-1} \mathbf{X}^\top \mathbf{y}$$
+                </div>
+
+                <div class="mt-6 bg-slate-50 border border-slate-200 rounded-lg p-4 text-sm text-slate-700 space-y-2">
+                    <p><strong>Invertibility &amp; Convexity Note:</strong></p>
+                    <p>
+                        The Hessian \(\mathbf{H} = \frac{\partial}{\partial \mathbf{w}}\!\left(\frac{\partial L}{\partial \mathbf{w}}\right)^\top = \frac{1}{n}\mathbf{X}^\top \mathbf{X}\) is always <strong>positive semi-definite (PSD)</strong> because for any vector \(\mathbf{v}\), \(\mathbf{v}^\top (\mathbf{X}^\top \mathbf{X}) \mathbf{v} = \|\mathbf{X}\mathbf{v}\|_2^2 \ge 0\). Thus \(L(\mathbf{w})\) is convex, and any solution to \(\mathbf{X}^\top \mathbf{X}\mathbf{w} = \mathbf{X}^\top \mathbf{y}\) is a global minimum.
+                    </p>
+                    <p>
+                        \(\mathbf{X}^\top \mathbf{X}\) is invertible if and only if the columns of \(\mathbf{X}\) are linearly independent (full column rank). When it is singular (e.g., collinear features or \(n &lt; d+1\)), one uses the Moore–Penrose pseudoinverse \(\mathbf{X}^+\mathbf{y}\) or adds Ridge regularization \(\lambda \mathbf{I}\) to obtain \((\mathbf{X}^\top \mathbf{X} + \lambda \mathbf{I})^{-1} \mathbf{X}^\top \mathbf{y}\).
+                    </p>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <footer class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-center text-xs text-slate-400">
+        Self-contained Linear Regression Optimization Derivation &bull; Rendered with KaTeX &amp; Tailwind CSS
+    </footer>
+
+</body>
+</html>
